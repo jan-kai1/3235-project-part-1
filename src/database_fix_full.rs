@@ -1,3 +1,6 @@
+use std::env;
+
+
 //====================================Dont change these definitions==========================
 const MAX_USERS: usize = 100;
 const MAX_NAME_LEN: usize = 50;
@@ -25,6 +28,43 @@ pub struct UserDatabase {
 }
 //====================================End of Definitions=======================================
 
+//Complete the body of the program here.
+#[derive(Debug)]
+pub enum PayloadType {
+    OutOfBoundsPayload = 0,
+    DoubleFreePayload = 1,
+    UseAfterFreePayload = 2
+}
+
+impl From<i32> for PayloadType {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => PayloadType::OutOfBoundsPayload,
+            1 => PayloadType::DoubleFreePayload,
+            2 => PayloadType::UseAfterFreePayload,
+            _ => PayloadType::OutOfBoundsPayload, // Default case
+        }
+    }
+}
+
+// copy fns
+fn copy_string(dest: &mut[u8], src &str) {
+    let srcBytes = src.as_bytes();
+    // set a limit of the copy length, from the src, or capped at dest length -1 for null term
+    let copyLength = std::cmp::min(src_bytes.len(), dest.len() - 1)
+    dest.fill(0) // used to ensure always have proper null term even if smaller src
+    dest[..copyLength].copy_from_slice(&srcBtyes[..copyLength]);
+    //copy 
+
+}
+// rust cant directly read byte array as a string
+fn byte_to_string(bytes: &[u8]) -> String {
+    let mut end = 0;
+    while end < bytes.len() && bytes[end] != 0 {
+        end += 1;
+    }
+    String::from_utf8_lossy(&bytes[..end]).to_string()
+}
 fn init_database() -> UserDatabase {
     let db = UserDatabase {
         users: std::array::from_fn(|index| None),
@@ -58,8 +98,117 @@ fn create_user(username: &str, email: &str, user_id: i32, password: &str) -> Use
     user
 
 }
+
+fn print_database(db: UserDatabase) {
+    for i in 0..(db.count as usize) {
+        if let Some(ref user) = db.users[i] {
+            let curr_username = bytes_to_string(&user.username);
+            let curr_email = bytes_to_string(&user.email);
+            let curr_password = bytes_to_string(&user.password);
+            println!("User: {username}, ID: {id}, Email:{email}, Inactivity: {inactivity}, Password: {password}",
+            email = curr_email, id = user.user_id, username = curr_username, 
+            inactivity = user.inactivity_count, password = curr_password)
+
+        }
+    }
+}
+
+fn find_user_by_username(db: &UserDatabase, username: &str) -> Option<usize> {
+    for i in 0..(db.count as usize) {
+        if let Some(ref user) = db.users[i] {
+            let curr_username = bytes_to_string(&user.username);
+            if curr_username == username {
+                return Some(i) 
+            }   
+
+        }
+        None
+    }
+}
+
+fn find_user_by_id(db: &UserDatabase, user_id: i32) -> Option<usize> {
+    for i in 0..(db.count as usize) {
+        if let Some(ref user) = db.users[i] {
+            if user.user_id == user_id {
+                return Some(i);
+            }
+        }
+    }
+    None
+}
+
+fn update_username(db: &mut UserDatabase, username: &str, new_username: &str) {
+    if let Some(index) = find_user_by_username(db, username) {
+        if let Some(ref mut user) = db.users[index] {
+            copy_string_safe(&mut user.username, new_username);
+        }
+    }
+}
+
+fn user_login(db: &mut UserDatabase, username: &str) {
+    if let Some(index) = find_user_by_username(db, username) {
+        if let Some(ref mut user) = db.users[index] {
+            user.inactivity_count = 0;
+        }
+    }
+}
+
+fn get_password(db: &UserDatabase, username: &str) -> Option<String> {
+    if let Some(index) = find_user_by_username(db, username) {
+        if let Some(ref user) = db.users[index] {
+            return Some(bytes_to_string(&user.password));
+        }
+    }
+    None
+}
+
+fn update_password(db: &mut UserDatabase, username: &str, password: &str) {
+    if let Some(index) = find_user_by_username(db, username) {
+        if let Some(ref mut user) = db.users[index] {
+            copy_string_safe(&mut user.password, password);
+        }
+    }
+}
+
+fn update_database_daily(db: &mut UserDatabase) {
+    for i in 0..(db.count as usize) {
+        if let Some(ref mut user) = db.users[i] {
+            if user.inactivity_count > INACTIVITY_THRESHOLD {
+                // Mark user as inactive instead of freeing (safe approach)
+                user.is_active = 0;
+                // In C version, this causes double-free vulnerability
+                // Here we safely set to None to "free" the user
+                db.users[i] = None;
+            } else {
+                user.inactivity_count += 1;
+            }
+        }
+    }
+}
+
+
+
 //Complete the body of the program here.
 
 fn main(){
-    println!("Hello, world!"); // Placeholder main function
+    // println!("Hello, world!"); // Placeholder main function
+    let args: Vec<String> = env::args().collect();
+
+    if args.len() < 2{
+       println!("Usage: {} <payload_type>\n 0. OUT_OF_BOUNDS_PAYLOAD\n 1. DOUBLE_FREE_PAYLOAD\n 2. USE_AFTER_FREE_PAYLOAD\n",
+        args[0]) 
+        return
+    }
+    let payloadNumber: i32 = args[1].parse().unwrap_or(0) // set default to 0 if invalid
+    let payload = PayloadType::from(payloadNumber);
+    let payload_name = match payload {
+        PayloadType::OutOfBoundsPayload => "OUT_OF_BOUNDS_PAYLOAD",
+        PayloadType::DoubleFreePayload => "DOUBLE_FREE_PAYLOAD",
+        PayloadType::UseAfterFreePayload => "USE_AFTER_FREE_PAYLOAD",
+    };
+
+    println!("Running Test Payload {}\n", &payload_name)
+
+    
+    
 }
