@@ -50,11 +50,14 @@ impl From<i32> for PayloadType {
 
 // copy fns
 fn copy_string(dest: &mut[u8], src: &str) {
-    let srcBytes = src.as_bytes();
+    let src_bytes = src.as_bytes();
     // set a limit of the copy length, from the src, or capped at dest length -1 for null term
-    let copyLength = std::cmp::min(srcBytes.len(), dest.len() - 1);
+    let copy_length
+     = std::cmp::min(src_bytes.len(), dest.len() - 1);
     dest.fill(0); // used to ensure always have proper null term even if smaller src
-    dest[..copyLength].copy_from_slice(&srcBytes[..copyLength]);
+    dest[..copy_length
+    ].copy_from_slice(&src_bytes[..copy_length
+        ]);
     //copy 
 
 }
@@ -68,7 +71,7 @@ fn byte_to_string(bytes: &[u8]) -> String {
 }
 fn init_database() -> UserDatabase {
     let db = UserDatabase {
-        users: std::array::from_fn(|index| None),
+        users: std::array::from_fn(|_index| None),
         count: 0,
         capacity: MAX_USERS as i32,
     };
@@ -90,7 +93,7 @@ fn create_user(username: &str, email: &str, user_id: i32, password: &str) -> Use
         email: [0; MAX_EMAIL_LEN],
         inactivity_count: 0,
         is_active: 1,
-        // session_token: [0; MAX_SESSION_TOKEN_LEN], //dont know if need create
+        session_token: [0; MAX_SESSION_TOKEN_LEN], //init cuz cant change userstruct
     };
     copy_string(&mut user.email, email);
     copy_string(&mut user.password, password);
@@ -201,8 +204,9 @@ fn main(){
         args[0]);
         return;
     }
-    let payloadNumber: i32 = args[1].parse().unwrap_or(3); // set default to 0 if invalid
-    let payload = PayloadType::from(payloadNumber);
+    let payload_number: i32 = args[1].parse().unwrap_or(3); // set default to 0 if invalid
+    let payload = PayloadType::from(payload_number
+    );
     let payload_name = match payload {
         PayloadType::OutOfBoundsPayload => "OUT_OF_BOUNDS_PAYLOAD",
         PayloadType::DoubleFreePayload => "DOUBLE_FREE_PAYLOAD",
@@ -275,11 +279,11 @@ fn main(){
         PayloadType::InvalidPayload =>{
             println!("Unknown payload type: Self destruction\n");
         }
-
+    }
     println!("==============================Final Database State:===========================================");
     print_database(&db);
     println!("==============================================================================================");
     println!("If this program didn't crash, were you lucky ? Check the logs");
-    }
+    
 
 }
